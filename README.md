@@ -17,7 +17,8 @@ and has since become its own app: a new engine, new features and a new look.
   while you speak.
 - **Transcribe a recording**: a voice message, a recorded call or a video, picked in the app
   or shared from Telegram, WhatsApp and others. Long recordings are cut at pauses and transcribed
-  one window at a time.
+  one window at a time. Loudness is evened out first, so a quiet voice next to a loud one (a phone
+  in a pocket, a meeting across the table) is not lost.
 - **Calls split by speaker**: a stereo call recording (your microphone left, the other side
   right) comes out as a dialogue, `[03:12] Me: …` / `[03:20] Other side: …`, each turn transcribed
   from its own channel.
@@ -32,7 +33,8 @@ and has since become its own app: a new engine, new features and a new look.
   self-corrections, and shapes the text for the app it goes into (a list, an e-mail, a chat
   message). Per-app rules and an editable prompt.
 - **Vocabulary and replacements**: names and terms the model should prefer, and fixes for words
-  it hears wrong. Exported and imported as JSON.
+  it hears wrong. Exported and imported as JSON. Names and words for one recording can be added
+  when transcribing it (or for another pass); call transcripts add the contact's name and company.
 - **History**: recordings and transcripts, kept on the phone, with playback; share any of them
   as text, `.md` or `.txt`.
 - English and Czech UI. Czech is the default recognition language; others can be chosen.

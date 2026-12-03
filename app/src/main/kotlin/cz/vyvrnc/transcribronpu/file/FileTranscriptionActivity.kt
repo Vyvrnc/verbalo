@@ -38,13 +38,17 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vyvrnc.transcribronpu.history.TranscriptExport
 import cz.vyvrnc.transcribronpu.history.TranscriptExportMenu
+import cz.vyvrnc.transcribronpu.npu.NpuSettings
 import dev.soupslurpr.transcribro.R
 import dev.soupslurpr.transcribro.dataStore
 import dev.soupslurpr.transcribro.preferences.PreferencesViewModel
@@ -120,23 +125,25 @@ class FileTranscriptionActivity : ComponentActivity() {
         startOn(uri)
     }
 
-    private fun startOn(uri: Uri) {
+    private fun startOn(uri: Uri, terms: List<String> = emptyList()) {
         if (FileTranscription.busy) {
             Toast.makeText(this, getString(R.string.transcribe_toast_busy), Toast.LENGTH_SHORT).show()
             return
         }
-        FileTranscription.start(this, uri)
+        FileTranscription.start(this, uri, terms)
     }
 }
 
 private val MIME_TYPES = arrayOf("audio/*", "video/*")
 
 @Composable
-private fun FileTranscriptionScreen(onPicked: (Uri) -> Unit) {
+private fun FileTranscriptionScreen(onPicked: (Uri, List<String>) -> Unit) {
     val context = LocalContext.current
     val state by FileTranscription.state.collectAsState()
+    // Names and words for the next recording, on top of the vocabulary in the settings.
+    var terms by rememberSaveable { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onPicked(uri)
+        if (uri != null) onPicked(uri, NpuSettings.vocabularyTerms(terms))
     }
     val working = state is FileTranscription.State.Decoding || state is FileTranscription.State.Transcribing
 
@@ -186,11 +193,12 @@ private fun FileTranscriptionScreen(onPicked: (Uri) -> Unit) {
                         color = VerbaloTheme.colors.textMuted,
                     )
                 }
+                TermsField(terms, { terms = it }, Modifier.enterOnce(2))
                 Spacer(Modifier.weight(1f))
                 PrimaryButton(
                     stringResource(R.string.transcribe_pick),
                     onClick = { picker.launch(MIME_TYPES) },
-                    modifier = Modifier.fillMaxWidth().enterOnce(2),
+                    modifier = Modifier.fillMaxWidth().enterOnce(3),
                 )
             }
 
@@ -227,6 +235,18 @@ private fun FileTranscriptionScreen(onPicked: (Uri) -> Unit) {
                     )
                 }
                 TranscriptCard(s.text, Modifier.weight(1f))
+                // The same recording again with other words: a shared file starts at once,
+                // so this is where words for it can be given.
+                FileTranscription.last?.let { (uri, used) ->
+                    var again by rememberSaveable(uri) { mutableStateOf(used.joinToString(", ")) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TermsField(again, { again = it }, Modifier.weight(1f))
+                        SecondaryButton(
+                            stringResource(R.string.transcribe_again),
+                            onClick = { onPicked(uri, NpuSettings.vocabularyTerms(again)) },
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TranscriptExportMenu(transcript = {
                         TranscriptExport.Transcript(
@@ -269,6 +289,18 @@ private fun FileTranscriptionScreen(onPicked: (Uri) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun TermsField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(R.string.transcribe_terms_label)) },
+        placeholder = { Text(stringResource(R.string.transcribe_terms_hint)) },
+        maxLines = 3,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** What happens now, the numbers in mono, and a teal bar on the raised surface. */

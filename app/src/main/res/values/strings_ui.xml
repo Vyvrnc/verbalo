@@ -16,7 +16,7 @@
     <!-- Transcribe a recording -->
     <string name="transcribe_title">Transcribe a recording</string>
     <string name="transcribe_idle_heading">A file, or Share from another app</string>
-    <string name="transcribe_idle_body">Pick a recording, or send one to Verbalo with Share, for example a voice message from Telegram. It is transcribed on the phone’s NPU and nothing is sent. Language and vocabulary follow the settings. Stereo calls from the phone are split into Me and Other side.</string>
+    <string name="transcribe_idle_body">Pick a recording, or send one to Verbalo with Share, for example a voice message from Telegram. It is transcribed on the phone’s NPU and nothing is sent. Language and vocabulary follow the settings; names and words for one recording can be added below. Stereo calls from the phone are split into Me and Other side.</string>
     <string name="transcribe_pick">Choose a recording</string>
     <string name="transcribe_pick_other">Choose another recording</string>
     <string name="transcribe_loading">Loading %1$s…</string>
@@ -29,6 +29,9 @@
     <string name="transcribe_copied">Copied</string>
     <string name="transcribe_next">Next</string>
     <string name="transcribe_toast_use_share">Send the recording with Share, or choose it in the app</string>
+    <string name="transcribe_terms_label">Names and words in this recording</string>
+    <string name="transcribe_terms_hint">e.g. Novák, Ostrava, heat pump</string>
+    <string name="transcribe_again">Transcribe again</string>
     <string name="transcribe_toast_busy">Another recording is being transcribed</string>
     <!-- History -->
     <string name="history_tab_dictations">Dictations</string>

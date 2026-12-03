@@ -12,7 +12,6 @@ import cz.vyvrnc.transcribronpu.npu.NpuSettings
 import cz.vyvrnc.transcribronpu.npu.SilenceSplitter
 import dev.soupslurpr.transcribro.recognitionservice.whisper.WhisperRepository
 import java.io.RandomAccessFile
-import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
@@ -37,8 +36,6 @@ object FileTranscription {
     private const val TAG = "Soubor"
     /** Windows quieter than this are skipped: Whisper invents text ("Titulky vytvořil…") in silence. */
     private const val SILENCE_DBFS = -50.0
-    /** Quiet speech is raised towards -3 dBFS peak, at most by this factor (+20 dB). */
-    private const val MAX_GAIN = 10f
     /** Continuations of one block after a cut-short NPU call. */
     private const val MAX_RESUMES = 4
 
@@ -59,14 +56,22 @@ object FileTranscription {
     /** Until the job has really ended: a cancelled one may still sit in a native NPU call. */
     val busy: Boolean get() = job?.isCompleted == false
 
-    /** The started job, or null when another transcription is still running. */
+    /** The recording of the last start and its words, for transcribing it again with other words. */
+    var last: Pair<Uri, List<String>>? = null
+        private set
+
+    /**
+     * The started job, or null when another transcription is still running. [terms]: names and
+     * words for this recording, added to the vocabulary from the settings.
+     */
     @Synchronized
-    fun start(context: Context, uri: Uri): Job? {
+    fun start(context: Context, uri: Uri, terms: List<String> = emptyList()): Job? {
         if (busy) return null
         val app = context.applicationContext
         val name = displayName(app, uri)
+        last = uri to terms
         _state.value = State.Decoding(name, 0f)
-        val started = scope.launch { run(app, uri, name) }
+        val started = scope.launch { run(app, uri, name, terms) }
         job = started
         FileTranscriptionService.start(app)
         return started
@@ -76,8 +81,8 @@ object FileTranscription {
      * For automatic transcription: runs [uri] like [start] and waits for the end. Null when
      * another transcription is running (the caller tries again later) or this one was cancelled.
      */
-    suspend fun transcribeAndWait(context: Context, uri: Uri): State? {
-        val started = start(context, uri) ?: return null
+    suspend fun transcribeAndWait(context: Context, uri: Uri, terms: List<String> = emptyList()): State? {
+        val started = start(context, uri, terms) ?: return null
         started.join()
         return _state.value.takeIf { it is State.Done || it is State.Failed }
     }
@@ -91,7 +96,7 @@ object FileTranscription {
         if (!busy) _state.value = State.Idle
     }
 
-    private suspend fun run(app: Context, uri: Uri, name: String) {
+    private suspend fun run(app: Context, uri: Uri, name: String, terms: List<String>) {
         val t0 = System.currentTimeMillis()
         val id = DictationHistory.newId()
         var recorder: DictationHistory.Recorder? = null
@@ -135,7 +140,7 @@ object FileTranscription {
                 AppLog.i(app, TAG, "$name: stereo, " + (turns?.let { "${it.size} promluv podle kanálů" } ?: "kanály mluvčí nerozliší"))
             }
             val language = NpuSettings.resolveLanguage(app, null)
-            val (text, failed) = transcribe(app, id, language, name, seconds, turns, stereo, levels)
+            val (text, failed) = transcribe(app, id, language, name, seconds, turns, stereo, levels, terms)
             if (text.isBlank()) {
                 throw AudioDecoder.Unsupported(app.getString(if (failed > 0) R.string.file_error_npu_failed else R.string.file_error_no_speech))
             }
@@ -171,9 +176,10 @@ object FileTranscription {
     private suspend fun transcribe(
         app: Context, id: String, language: String, name: String, seconds: Double,
         turns: List<SpeakerTurns.Turn>?, stereo: java.io.File, levels: AudioDecoder.ChannelLevels,
+        terms: List<String>,
     ): Pair<String, Int> {
         var failed = 0
-        val whisper = WhisperRepository(app)
+        val whisper = WhisperRepository(app, terms)
         val out = StringBuilder()
         RandomAccessFile(DictationHistory.audio(app, id), "r").use { wav ->
             val total = ((wav.length() - 44) / 2).toInt()
@@ -235,7 +241,7 @@ object FileTranscription {
                 readChannel(st, channel, piece.recStart, piece.length).copyInto(audio, piece.blockOffset)
             }
             if (loudestDbfs(audio) > SILENCE_DBFS) {
-                val loud = amplified(audio)
+                val loud = Leveler.level(audio)
                 val texts = ArrayList<String>()
                 // A block cut short (token limit, a hallucination loop) goes on from the end of its
                 // last closed segment, a few times at most.
@@ -324,7 +330,7 @@ object FileTranscription {
             val at = start
             start += pcm.size
             val part = if (loudestDbfs(pcm) > SILENCE_DBFS) {
-                transcribeWindow(app, whisper, amplified(pcm), language, name, at)
+                transcribeWindow(app, whisper, Leveler.level(pcm), language, name, at)
                     ?: app.getString(R.string.file_window_failed, clock(at)).also { failed++ }
             } else ""
             onPart(start, part)
@@ -393,15 +399,6 @@ object FileTranscription {
             i = end
         }
         return 20 * log10(max(sqrt(best) / 32768.0, 1e-6))
-    }
-
-    /** Whisper reads quiet recordings worse than loud ones; raise the peak towards -3 dBFS. */
-    private fun amplified(pcm: ShortArray): ShortArray {
-        var peak = 1
-        for (v in pcm) peak = max(peak, abs(v.toInt()))
-        val gain = min(0.7f * 32767f / peak, MAX_GAIN)
-        if (gain <= 1.05f) return pcm
-        return ShortArray(pcm.size) { (pcm[it] * gain).toInt().coerceIn(-32768, 32767).toShort() }
     }
 
     private fun displayName(context: Context, uri: Uri): String =

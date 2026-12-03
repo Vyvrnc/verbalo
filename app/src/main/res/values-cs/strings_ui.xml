@@ -15,7 +15,7 @@
     <!-- Transcribe a recording -->
     <string name="transcribe_title">Přepis nahrávky</string>
     <string name="transcribe_idle_heading">Soubor, nebo Sdílet z jiné aplikace</string>
-    <string name="transcribe_idle_body">Vyberte nahrávku, nebo ji do Verbala pošlete přes Sdílet, třeba hlasovou zprávu z Telegramu. Přepisuje se v telefonu na NPU, nic se neodesílá. Jazyk a slovník platí podle nastavení. Stereo hovory z telefonu se rozdělí na Já a Protistranu.</string>
+    <string name="transcribe_idle_body">Vyberte nahrávku, nebo ji do Verbala pošlete přes Sdílet, třeba hlasovou zprávu z Telegramu. Přepisuje se v telefonu na NPU, nic se neodesílá. Jazyk a slovník platí podle nastavení, jména a pojmy pro jednu nahrávku můžete přidat níže. Stereo hovory z telefonu se rozdělí na Já a Protistranu.</string>
     <string name="transcribe_pick">Vybrat nahrávku</string>
     <string name="transcribe_pick_other">Vybrat jinou nahrávku</string>
     <string name="transcribe_loading">Načítám %1$s…</string>
@@ -28,6 +28,9 @@
     <string name="transcribe_copied">Zkopírováno</string>
     <string name="transcribe_next">Další</string>
     <string name="transcribe_toast_use_share">Nahrávku pošlete přes Sdílet nebo ji vyberte v aplikaci</string>
+    <string name="transcribe_terms_label">Jména a pojmy v této nahrávce</string>
+    <string name="transcribe_terms_hint">např. Novák, Ostrava, tepelné čerpadlo</string>
+    <string name="transcribe_again">Přepsat znovu</string>
     <string name="transcribe_toast_busy">Už se přepisuje jiná nahrávka</string>
     <!-- History -->
     <string name="history_tab_dictations">Diktáty</string>

@@ -98,7 +98,9 @@ object CallAuto {
             val doc = t.doc
             _status.value = state.status(app).copy(queued = todo.size - i)
             if (CallSettings.onlyCharging(app) && !charging(app)) break
-            when (val result = FileTranscription.transcribeAndWait(app, doc.uri)) {
+            // A call: the contact's name and company, which Whisper otherwise often gets wrong.
+            val terms = t.call?.second?.let { listOf(it.name, it.company) }.orEmpty().filter { it.isNotBlank() }
+            when (val result = FileTranscription.transcribeAndWait(app, doc.uri, terms)) {
                 null -> { settling = true; break }   // the user is transcribing something; later
                 is FileTranscription.State.Done -> {
                     val written = runCatching { write(app, t, result) }

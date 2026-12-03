@@ -13,9 +13,12 @@ import cz.vyvrnc.transcribronpu.npu.WhisperTokenizer
  * Settings (vocabulary, replacements) are read when first needed and then kept, so create
  * one instance per recognition session.
  */
-class WhisperRepository(private val context: Context) {
+class WhisperRepository(private val context: Context, private val extraTerms: List<String> = emptyList()) {
     private val prompt: IntArray? by lazy {
-        val terms = NpuSettings.vocabularyTerms(NpuSettings.vocabulary(context))
+        // Words for this one recording go last: the NPU keeps the end of a long prompt.
+        val global = NpuSettings.vocabularyTerms(NpuSettings.vocabulary(context))
+        val extra = extraTerms.map { it.trim() }.filter { it.isNotEmpty() }
+        val terms = global.filter { g -> extra.none { it.equals(g, ignoreCase = true) } } + extra
         // Whisper continues the style of the prompt, so a plain comma list keeps punctuation
         // normal; the leading space matches how the terms would appear inside a sentence.
         if (terms.isEmpty()) null else WhisperTokenizer.encode(context, " " + terms.joinToString(", "))
