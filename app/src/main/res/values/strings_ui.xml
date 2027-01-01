@@ -68,7 +68,7 @@
     <string name="start_keyboard_on_title">Voice keyboard is on</string>
     <string name="start_keyboard_on_subtitle">Switch to it with the keyboard button in any text field</string>
     <string name="npu_unsupported_short">This phone (%1$s) has no supported NPU; the model needs a Snapdragon 8 Elite and will not run here.</string>
-    <string name="npu_unsupported_long">This phone (%1$s) has no supported NPU. Recognition needs a Snapdragon 8 Elite (for example Galaxy S25 or Z Fold7); the app opens, but it cannot transcribe here.</string>
+    <string name="npu_unsupported_long">This phone (%1$s) has no supported NPU. Whisper needs a Snapdragon 8 Elite (for example Galaxy S25 or Z Fold7) and will not run here. Download the CPU model (tinyasr) for your language in Settings and choose it there.</string>
     <string name="history_expand">Show all</string>
     <string name="history_collapse">Collapse</string>
     <string name="start_status_title">Transcribing</string>

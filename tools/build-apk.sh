@@ -45,6 +45,7 @@ if [[ ! -f "$BUILD_DIR/release.jks" ]]; then
 fi
 
 # --- build ---------------------------------------------------------------------------
+env -u MSYS_NO_PATHCONV bash "$REPO/tools/fetch-tinyasr.sh" "$BUILD_DIR/tinyasr"
 echo ">> building release APK"
 docker run --rm \
     -v "$REPO_H:/src:ro" \
@@ -61,6 +62,7 @@ docker run --rm \
         cd /work/src
         bash tools/fetch-qnn-headers.sh /work/qnn-include
         export QNN_INCLUDE_DIR=/work/qnn-include
+        export TINYASR_DIR=/keys/tinyasr
         # A Windows checkout may carry CRLF line ends, which break the shebang.
         sed -i "s/\r\$//" gradlew
         chmod +x gradlew

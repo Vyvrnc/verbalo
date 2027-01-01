@@ -39,6 +39,7 @@
     <string name="download_model_whisper">NPU model (Whisper)</string>
     <string name="download_model_gemma_gpu">Text cleanup model (Gemma, GPU)</string>
     <string name="download_model_gemma_npu">Text cleanup model (Gemma, NPU)</string>
+    <string name="download_model_tiny">CPU model (tinyasr)</string>
     <string name="download_connecting">Connecting…</string>
     <string name="download_paused">Android paused the download, tap to resume.</string>
     <string name="download_interrupted">Download interrupted, it resumes on the next tap.</string>
@@ -61,11 +62,6 @@
     <string name="npu_error_corrupt">%1$s: corrupt data (%2$s), it will be downloaded again</string>
     <string name="npu_error_check_failed">%1$s: verification failed (size %2$d / %3$d, CRC %4$d / %5$d), it will be downloaded again</string>
     <string name="npu_language_from_app">From the calling app (Czech otherwise)</string>
-    <string name="npu_language_cs">Czech</string>
-    <string name="npu_language_sk">Slovak</string>
-    <string name="npu_language_en">English</string>
-    <string name="npu_language_de">German</string>
-    <string name="npu_language_pl">Polish</string>
     <string name="npu_language_auto">Detect automatically</string>
     <string name="npu_import_not_export">The file is not an export from this app</string>
     <string name="npu_import_summary">Added: vocabulary terms %1$d, replacements %2$d</string>
@@ -77,8 +73,9 @@
     <string name="file_notification_idle">Transcribing a recording</string>
     <string name="file_default_name">recording</string>
     <string name="file_error_model_missing">The NPU model is not downloaded (Settings → NPU model)</string>
+    <string name="file_error_tiny_missing">The tinyasr model for this language is not downloaded (Settings → CPU model)</string>
     <string name="file_error_no_audio">The file contains no audio</string>
-    <string name="file_error_npu_failed">Transcription on the NPU failed</string>
+    <string name="file_error_npu_failed">Transcription failed</string>
     <string name="file_error_no_speech">No speech was recognized in the recording</string>
     <string name="file_error_generic">The file could not be read or transcribed (%1$s)</string>
     <string name="file_error_no_audio_track">The file has no audio track</string>

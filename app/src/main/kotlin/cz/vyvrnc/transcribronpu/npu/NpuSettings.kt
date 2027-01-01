@@ -2,9 +2,10 @@ package cz.vyvrnc.transcribronpu.npu
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.annotation.StringRes
 import dev.soupslurpr.transcribro.R
 import cz.vyvrnc.transcribronpu.llm.LlmModel
+import cz.vyvrnc.transcribronpu.tiny.TinyModel
+import java.util.Locale
 
 /**
  * Recognition settings read by the recognition service at the start of every session.
@@ -13,6 +14,8 @@ import cz.vyvrnc.transcribronpu.llm.LlmModel
  */
 object NpuSettings {
     private const val FILE = "npu_settings"
+    private const val KEY_ENGINE = "engine"
+    private const val KEY_TINY_LANGUAGE = "tiny_language"
     private const val KEY_LANGUAGE = "language"
     private const val KEY_VOCABULARY = "vocabulary"
     private const val KEY_REPLACEMENTS = "replacements"
@@ -29,24 +32,38 @@ object NpuSettings {
     const val LANGUAGE_AUTO = "auto"
     const val DEFAULT_LANGUAGE = "cs"
 
-    /** Choices offered in the settings: value to label string resource. */
-    val LANGUAGE_CHOICES: List<Pair<String, Int>> = listOf(
-        LANGUAGE_FROM_CALLER to R.string.npu_language_from_app,
-        "cs" to R.string.npu_language_cs,
-        "sk" to R.string.npu_language_sk,
-        "en" to R.string.npu_language_en,
-        "de" to R.string.npu_language_de,
-        "pl" to R.string.npu_language_pl,
-        LANGUAGE_AUTO to R.string.npu_language_auto,
-    )
+    /** Languages offered in the settings: the two special values, then every language with a tinyasr pack. */
+    val LANGUAGE_CHOICES: List<String> =
+        listOf(LANGUAGE_FROM_CALLER, LANGUAGE_AUTO) + TinyModel.PACKS.flatMap { it.languages }
+
+    /** Name of a language (or special value) in the app's language. */
+    fun languageName(context: Context, value: String): String = when (value) {
+        LANGUAGE_FROM_CALLER -> context.getString(R.string.npu_language_from_app)
+        LANGUAGE_AUTO -> context.getString(R.string.npu_language_auto)
+        else -> {
+            val ui = context.resources.configuration.locales[0]
+            Locale.forLanguageTag(value).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }
+        }
+    }
+
+    /** Language whose tinyasr pack the settings show: the chosen one, or the last one picked there. */
+    fun tinyLanguage(context: Context): String =
+        prefs(context).getString(KEY_TINY_LANGUAGE, null)?.takeIf { TinyModel.pack(it) != null }
+            ?: language(context).takeIf { TinyModel.pack(it) != null } ?: DEFAULT_LANGUAGE
+    fun setTinyLanguage(context: Context, value: String) = prefs(context).edit().putString(KEY_TINY_LANGUAGE, value).apply()
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    /** The chosen model; ask [SpeechEngine.forLanguage] which one a session really uses. */
+    fun engine(context: Context): SpeechEngine =
+        prefs(context).getString(KEY_ENGINE, null).let { id -> SpeechEngine.entries.firstOrNull { it.id == id } } ?: SpeechEngine.WHISPER
+    fun setEngine(context: Context, value: SpeechEngine) = prefs(context).edit().putString(KEY_ENGINE, value.id).apply()
+
     fun language(context: Context): String = prefs(context).getString(KEY_LANGUAGE, null) ?: LANGUAGE_FROM_CALLER
     fun setLanguage(context: Context, value: String) = prefs(context).edit().putString(KEY_LANGUAGE, value).apply()
 
-    /** Terms Whisper should prefer (names, jargon), comma or newline separated. */
+    /** Terms the model should prefer (names, jargon), comma or newline separated. */
     fun vocabulary(context: Context): String = prefs(context).getString(KEY_VOCABULARY, null) ?: ""
     fun setVocabulary(context: Context, value: String) = prefs(context).edit().putString(KEY_VOCABULARY, value).apply()
 
@@ -119,13 +136,13 @@ object NpuSettings {
 
     /**
      * Whisper language code for a session: the setting, or for [LANGUAGE_FROM_CALLER] the
-     * caller's tag ("cs-CZ" -> "cs") when Whisper knows it, otherwise Czech.
+     * caller's tag ("cs-CZ" -> "cs") when a model knows it, otherwise Czech.
      */
     fun resolveLanguage(context: Context, callerTag: String?): String {
         val setting = language(context)
         if (setting != LANGUAGE_FROM_CALLER) return setting
         return callerTag?.substringBefore('-')?.substringBefore('_')?.lowercase()
-            ?.takeIf { WhisperTokenizer.langToken(it) >= 0 } ?: DEFAULT_LANGUAGE
+            ?.takeIf { WhisperTokenizer.langToken(it) >= 0 || TinyModel.pack(it) != null } ?: DEFAULT_LANGUAGE
     }
 
     fun vocabularyTerms(text: String): List<String> =

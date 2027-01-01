@@ -16,6 +16,8 @@ import androidx.annotation.StringRes
 import dev.soupslurpr.transcribro.R
 import cz.vyvrnc.transcribronpu.llm.LlmModel
 import cz.vyvrnc.transcribronpu.npu.NpuModel
+import cz.vyvrnc.transcribronpu.npu.NpuSettings
+import cz.vyvrnc.transcribronpu.tiny.TinyModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -39,7 +41,8 @@ class ModelDownloadService : Service() {
     enum class Model(@StringRes val titleRes: Int, val notificationId: Int) {
         WHISPER(R.string.download_model_whisper, 41),
         GEMMA(R.string.download_model_gemma_gpu, 42),
-        GEMMA_NPU(R.string.download_model_gemma_npu, 43);
+        GEMMA_NPU(R.string.download_model_gemma_npu, 43),
+        TINY(R.string.download_model_tiny, 44);
 
         fun title(context: Context): String = context.getString(titleRes)
 
@@ -47,13 +50,18 @@ class ModelDownloadService : Service() {
             WHISPER -> NpuModel.ready(context)
             GEMMA -> LlmModel.GPU.ready(context)
             GEMMA_NPU -> LlmModel.NPU.ready(context)
+            TINY -> TinyModel.ready(context, tinyPack(context))
         }
 
         suspend fun download(context: Context, onProgress: (String, Long, Long) -> Unit) = when (this) {
             WHISPER -> NpuModel.download(context, onProgress)
             GEMMA -> LlmModel.GPU.download(context, onProgress)
             GEMMA_NPU -> LlmModel.NPU.download(context, onProgress)
+            TINY -> TinyModel.download(context, tinyPack(context), onProgress)
         }
+
+        /** The pack picked in the settings; it cannot be changed there while a download runs. */
+        private fun tinyPack(context: Context) = TinyModel.pack(NpuSettings.tinyLanguage(context))!!
     }
 
     /** [progress] is null while connecting; [status] is the last message (progress or result). */
@@ -76,6 +84,9 @@ class ModelDownloadService : Service() {
         fun cancel(context: Context, model: Model) {
             context.startService(intent(context, model, ACTION_CANCEL))
         }
+
+        /** Drops the last result (e.g. an error), when it no longer belongs to what is shown. */
+        fun forget(model: Model) = _states.update { all -> if (all[model]?.running == true) all else all - model }
 
         private fun intent(context: Context, model: Model, action: String) =
             Intent(context, ModelDownloadService::class.java).setAction(action).putExtra(EXTRA_MODEL, model.name)

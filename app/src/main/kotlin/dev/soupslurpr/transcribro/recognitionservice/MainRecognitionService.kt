@@ -11,8 +11,8 @@ import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
-import cz.vyvrnc.transcribronpu.npu.NpuModel
 import cz.vyvrnc.transcribronpu.npu.NpuSettings
+import cz.vyvrnc.transcribronpu.npu.SpeechEngine
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -98,7 +98,7 @@ class MainRecognitionService : RecognitionService() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("MainRecognitionService", "NPU transcription failed", e)
+            Log.e("MainRecognitionService", "transcription failed", e)
             failed.set(true)
             ""
         }
@@ -142,7 +142,7 @@ class MainRecognitionService : RecognitionService() {
         val live = isPartialResults == true && recognizerIntent?.getBooleanExtra(EXTRA_LIVE_PARTIALS, false) == true &&
             NpuSettings.livePartials(this)
 
-        if (!NpuModel.ready(this)) {
+        if (!SpeechEngine.forLanguage(this, language).ready(this, language)) {
             // Nothing to transcribe with; the app's settings screen downloads the model.
             listener?.error(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
             return
@@ -154,8 +154,8 @@ class MainRecognitionService : RecognitionService() {
             return
         }
         val repository = WhisperRepository(applicationContext).also { whisperRepository = it }
-        // Load the model onto the NPU while the user speaks (3-4 s on the first use).
-        repository.preload()
+        // Load the model while the user speaks (Whisper on the NPU: 3-4 s on the first use).
+        repository.preload(language)
         // Per session: a cancelled older session finishing late must not mark this one.
         val segmentFailed = AtomicBoolean(false)
 

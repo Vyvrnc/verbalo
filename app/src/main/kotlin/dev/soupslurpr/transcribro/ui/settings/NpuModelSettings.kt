@@ -3,28 +3,41 @@ package dev.soupslurpr.transcribro.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,9 +47,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cz.vyvrnc.transcribronpu.download.ModelDownloadService
 import cz.vyvrnc.transcribronpu.npu.NpuModel
+import cz.vyvrnc.transcribronpu.npu.NpuSettings
 import cz.vyvrnc.transcribronpu.npu.NpuSupport
+import cz.vyvrnc.transcribronpu.tiny.TinyModel
 import dev.soupslurpr.transcribro.R
 import dev.soupslurpr.transcribro.ui.theme.VerbaloTheme
+import java.text.Collator
 
 /** Status + download of the NPU model (2.0 GB from Qualcomm). */
 @Composable
@@ -47,6 +63,97 @@ fun NpuModelItem() {
         readyText = stringResource(R.string.model_settings_whisper_ready, NpuModel.NAME),
         idleText = stringResource(R.string.model_settings_whisper_idle),
         warning = if (NpuSupport.supported) null else stringResource(R.string.npu_unsupported_short, NpuSupport.socModel),
+    )
+}
+
+/**
+ * tinyasr: which language, then status + download of that language's pack. A pack often covers
+ * related languages too; packs already downloaded stay.
+ */
+@Composable
+fun TinyModelSettings(language: String, onLanguage: (String) -> Unit) {
+    val context = LocalContext.current
+    val states by ModelDownloadService.states.collectAsState()
+    val running = states[ModelDownloadService.Model.TINY]?.running == true
+    var choosing by remember { mutableStateOf(false) }
+    val pack = TinyModel.pack(language) ?: return
+    val names = remember(pack) { pack.languages.joinToString(", ") { NpuSettings.languageName(context, it) } }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // The card remembers whether its model is ready; another pack is another card.
+        key(pack) {
+            ModelDownloadItem(
+                model = ModelDownloadService.Model.TINY,
+                headline = stringResource(R.string.model_settings_tiny_title),
+                readyText = stringResource(R.string.model_settings_tiny_ready, names),
+                idleText = stringResource(R.string.model_settings_tiny_idle, names, (pack.gzSize / 1_000_000).toInt() + 2),
+            )
+        }
+        SettingsIconItem(
+            name = stringResource(R.string.model_settings_tiny_language),
+            description = NpuSettings.languageName(context, language),
+            icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+        ) { if (!running) choosing = true }
+    }
+    if (choosing) {
+        val downloaded = stringResource(R.string.model_settings_tiny_downloaded)
+        LanguageDialog(
+            title = stringResource(R.string.model_settings_tiny_language),
+            choices = remember { TinyModel.PACKS.flatMap { it.languages } },
+            selected = language,
+            note = { value -> TinyModel.pack(value)?.takeIf { TinyModel.ready(context, it) }?.let { downloaded } },
+            onDismiss = { choosing = false },
+        ) {
+            choosing = false
+            if (TinyModel.pack(it) != pack) ModelDownloadService.forget(ModelDownloadService.Model.TINY)
+            onLanguage(it)
+        }
+    }
+}
+
+/** Languages by name in the app's language; special values ("caller", "auto") stay on top. */
+@Composable
+fun LanguageDialog(
+    title: String,
+    choices: List<String>,
+    selected: String,
+    note: (String) -> String? = { null },
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val rows = remember(choices) {
+        val special = setOf(NpuSettings.LANGUAGE_FROM_CALLER, NpuSettings.LANGUAGE_AUTO)
+        val collator = Collator.getInstance(context.resources.configuration.locales[0])
+        val named = choices.map { it to NpuSettings.languageName(context, it) }
+        named.filter { it.first in special } + named.filter { it.first !in special }.sortedWith { a, b -> collator.compare(a.second, b.second) }
+    }
+    val list = rememberLazyListState(rows.indexOfFirst { it.first == selected }.coerceAtLeast(0))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp), state = list) {
+                items(rows, key = { it.first }) { (value, name) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = value == selected, role = Role.RadioButton) { onSelect(value) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == selected, onClick = null)
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(name)
+                            note(value)?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = VerbaloTheme.colors.textMuted)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) } },
     )
 }
 

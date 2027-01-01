@@ -37,12 +37,14 @@ and has since become its own app: a new engine, new features and a new look.
   when transcribing it (or for another pass); call transcripts add the contact's name and company.
 - **History**: recordings and transcripts, kept on the phone, with playback; share any of them
   as text, `.md` or `.txt`.
+- **Choice of model**: Whisper on the NPU, or the small [tinyasr](https://github.com/dkaraush/tinyasr)
+  on the CPU, with a separate 30–40 MB model for each language or group of languages (73 in all).
 - English and Czech UI. Czech is the default recognition language; others can be chosen.
 
 ## Requirements
 - A phone with a **Snapdragon 8 Elite (SM8750)**, for example Galaxy S25, S25 Ultra or
   Z Fold7. The Whisper model is compiled for its Hexagon NPU and does not run on other chips;
-  on other phones the app opens and says so.
+  on other phones only tinyasr can be used.
 - Android 12 or newer and about 2.5 GB of free space for the Whisper model (another 2.6 GB for
   the optional Gemma cleanup).
 
@@ -50,12 +52,14 @@ and has since become its own app: a new engine, new features and a new look.
 1. Download the APK from [Releases](../../releases) and install it.
 2. Open Verbalo → Settings → **NPU model** and download it (2.0 GB, straight from Qualcomm
    AI Hub; Wi-Fi recommended).
+   Or download the much smaller **CPU model (tinyasr)** for your language and pick it under
+   **Recognition model**.
 3. On the home screen, turn on the **floating button**. To type straight into fields, turn on
    Verbalo in Settings → Accessibility; without it the text goes to the clipboard.
 
 ## Privacy
 Audio is processed on the phone. The network is used only to download the models when you tap
-Download (Whisper from Qualcomm AI Hub, Gemma from Hugging Face). The full policy is shown on
+Download (Whisper from Qualcomm AI Hub, Gemma and tinyasr from Hugging Face). The full policy is shown on
 first start and in Settings.
 
 ## Build
@@ -71,6 +75,7 @@ Design rules: [docs/design-language.md](docs/design-language.md).
   from Qualcomm AI Hub and is downloaded in the app.
 - Qualcomm QNN runtime (`com.qualcomm.qti:qnn-runtime`), shipped inside the app as its license
   allows; its NOTICE and license are in the APK under `assets/qnn/`.
+- [tinyasr](LICENSE.tinyasr.txt) (Apache 2.0), linked into the app; its model is downloaded in the app.
 - [Silero VAD](LICENSE.silero-vad.txt) (MIT), [whisper.cpp](LICENSE.whisper.cpp.txt) (MIT),
   Gemma 4 E2B through LiteRT-LM (Apache 2.0, downloaded in the app).
 - Fonts: [Inter](LICENSE.inter.txt) and [JetBrains Mono](LICENSE.jetbrains-mono.txt)

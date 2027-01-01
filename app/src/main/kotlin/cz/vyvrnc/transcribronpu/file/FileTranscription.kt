@@ -7,9 +7,9 @@ import cz.vyvrnc.transcribronpu.history.AppLog
 import dev.soupslurpr.transcribro.R
 import cz.vyvrnc.transcribronpu.history.DictationHistory
 import cz.vyvrnc.transcribronpu.npu.NpuEngine
-import cz.vyvrnc.transcribronpu.npu.NpuModel
 import cz.vyvrnc.transcribronpu.npu.NpuSettings
 import cz.vyvrnc.transcribronpu.npu.SilenceSplitter
+import cz.vyvrnc.transcribronpu.npu.SpeechEngine
 import dev.soupslurpr.transcribro.recognitionservice.whisper.WhisperRepository
 import java.io.RandomAccessFile
 import kotlin.math.log10
@@ -107,7 +107,9 @@ object FileTranscription {
         val stereo = java.io.File(app.cacheDir, "stereo-$id.raw")
         try {
             val rec = DictationHistory.Recorder(app, id).also { recorder = it }
-            if (!NpuModel.ready(app)) throw AudioDecoder.Unsupported(app.getString(R.string.file_error_model_missing))
+            val language = NpuSettings.resolveLanguage(app, null)
+            val engine = SpeechEngine.forLanguage(app, language)
+            if (!engine.ready(app, language)) throw AudioDecoder.Unsupported(app.getString(engine.missingRes))
             // The decoder reports every input buffer, thousands a second: publish whole percents only.
             var shown = -1
             lateinit var levels: AudioDecoder.ChannelLevels
@@ -139,7 +141,6 @@ object FileTranscription {
             if (levels.left.isNotEmpty()) {
                 AppLog.i(app, TAG, "$name: stereo, " + (turns?.let { "${it.size} promluv podle kanálů" } ?: "kanály mluvčí nerozliší"))
             }
-            val language = NpuSettings.resolveLanguage(app, null)
             val (text, failed) = transcribe(app, id, language, name, seconds, turns, stereo, levels, terms)
             if (text.isBlank()) {
                 throw AudioDecoder.Unsupported(app.getString(if (failed > 0) R.string.file_error_npu_failed else R.string.file_error_no_speech))
@@ -274,7 +275,7 @@ object FileTranscription {
             done += block.length
             onPreview((done * total / speech).toInt(), merge(app, said))
         }
-        AppLog.i(app, TAG, "%s: %d volání NPU na %d bloků".format(name, calls, blocks.size))
+        AppLog.i(app, TAG, "%s: %d volání modelu na %d bloků".format(name, calls, blocks.size))
         return failed
     }
 

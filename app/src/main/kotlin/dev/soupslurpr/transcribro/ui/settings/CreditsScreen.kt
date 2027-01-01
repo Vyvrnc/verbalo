@@ -264,6 +264,13 @@ fun CreditsScreen(
         }
         item {
             CreditsItem(
+                dependencyName = "tinyasr",
+                dependencyPackageName = "https://github.com/dkaraush/tinyasr",
+                dependencyLicense = APACHE2LICENSE
+            )
+        }
+        item {
+            CreditsItem(
                 dependencyName = "Silero VAD",
                 dependencyPackageName = "https://github.com/snakers4/silero-vad",
                 dependencyLicense = "MIT License\n" +

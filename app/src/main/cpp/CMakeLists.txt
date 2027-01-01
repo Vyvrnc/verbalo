@@ -18,3 +18,13 @@ if (DEFINED ENV{QNN_INCLUDE_DIR} AND EXISTS "$ENV{QNN_INCLUDE_DIR}/QnnInterface.
 else()
     message(FATAL_ERROR "npuwhisper: QNN headers not found (QNN_INCLUDE_DIR), run tools/build-apk.sh")
 endif()
+
+# libtinyasrjni.so: tinyasr on the CPU, linked from the static library of tools/fetch-tinyasr.sh.
+if (NOT EXISTS "$ENV{TINYASR_DIR}/libtinyasr.a")
+    message(FATAL_ERROR "tinyasrjni: libtinyasr.a not found (TINYASR_DIR), run tools/build-apk.sh")
+endif()
+add_library(tinyasrjni SHARED tiny_asr.cpp)
+target_compile_features(tinyasrjni PRIVATE cxx_std_17)
+target_include_directories(tinyasrjni PRIVATE $ENV{TINYASR_DIR})
+target_link_options(tinyasrjni PRIVATE -Wl,--exclude-libs,ALL)
+target_link_libraries(tinyasrjni PRIVATE $ENV{TINYASR_DIR}/libtinyasr.a log dl m)

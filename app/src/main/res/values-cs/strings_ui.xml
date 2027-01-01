@@ -67,7 +67,7 @@
     <string name="start_keyboard_on_title">Hlasová klávesnice je zapnutá</string>
     <string name="start_keyboard_on_subtitle">Přepnete na ni tlačítkem klávesnice v libovolném poli</string>
     <string name="npu_unsupported_short">Tento telefon (%1$s) nemá podporovanou NPU; model potřebuje Snapdragon 8 Elite a tady nepoběží.</string>
-    <string name="npu_unsupported_long">Tento telefon (%1$s) nemá podporovanou NPU. Rozpoznávání potřebuje Snapdragon 8 Elite (třeba Galaxy S25 nebo Z Fold7); aplikace se otevře, ale přepisovat tu neumí.</string>
+    <string name="npu_unsupported_long">Tento telefon (%1$s) nemá podporovanou NPU. Whisper potřebuje Snapdragon 8 Elite (třeba Galaxy S25 nebo Z Fold7) a tady nepoběží. V Nastavení stáhněte CPU model (tinyasr) pro svůj jazyk a vyberte ho tam.</string>
     <string name="history_expand">Zobrazit vše</string>
     <string name="history_collapse">Sbalit</string>
     <string name="start_status_title">Probíhá přepis</string>

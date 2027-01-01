@@ -40,6 +40,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import cz.vyvrnc.transcribronpu.download.ModelDownloadService
+import cz.vyvrnc.transcribronpu.npu.NpuSettings
+import cz.vyvrnc.transcribronpu.tiny.TinyModel
 import dev.soupslurpr.transcribro.R
 import dev.soupslurpr.transcribro.dataStore
 import dev.soupslurpr.transcribro.preferences.PreferencesViewModel
@@ -58,6 +64,15 @@ fun SettingsStartScreen(
     val preferencesUiState by preferencesViewModel.uiState.collectAsState()
 
     val localUriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    var tinyLanguage by remember { mutableStateOf(NpuSettings.tinyLanguage(context)) }
+    val chooseTinyLanguage = { value: String ->
+        // A running download belongs to the pack it was started for.
+        if (ModelDownloadService.states.value[ModelDownloadService.Model.TINY]?.running != true) {
+            tinyLanguage = value
+            NpuSettings.setTinyLanguage(context, value)
+        }
+    }
 
     ScreenLazyColumn(
         modifier = Modifier
@@ -70,7 +85,11 @@ fun SettingsStartScreen(
             NpuModelItem()
         }
         item {
-            NpuRecognitionSettings()
+            TinyModelSettings(tinyLanguage, chooseTinyLanguage)
+        }
+        item {
+            // The tinyasr card follows the recognition language when there is a pack for it.
+            NpuRecognitionSettings(onLanguage = { if (TinyModel.pack(it) != null) chooseTinyLanguage(it) })
         }
         item {
             SettingsCategory(stringResource(R.string.settings_section_floating))

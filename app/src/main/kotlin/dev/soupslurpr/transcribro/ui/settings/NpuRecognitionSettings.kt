@@ -33,11 +33,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.vyvrnc.transcribronpu.npu.Customization
 import cz.vyvrnc.transcribronpu.npu.NpuSettings
+import cz.vyvrnc.transcribronpu.npu.SpeechEngine
 
-/** Language, vocabulary, replacements and live preview of the NPU recognition. */
+/** [onLanguage] gets a newly chosen language. Model, language, vocabulary, replacements and live preview of the recognition. */
 @Composable
-fun NpuRecognitionSettings() {
+fun NpuRecognitionSettings(onLanguage: (String) -> Unit) {
     val context = LocalContext.current.applicationContext
+    val uiContext = LocalContext.current   // language names follow the app's language
+    var engine by remember { mutableStateOf(NpuSettings.engine(context)) }
     var language by remember { mutableStateOf(NpuSettings.language(context)) }
     var vocabulary by remember { mutableStateOf(NpuSettings.vocabulary(context)) }
     var replacements by remember { mutableStateOf(NpuSettings.replacements(context)) }
@@ -64,8 +67,13 @@ fun NpuRecognitionSettings() {
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsItem(
+            name = stringResource(R.string.settings_engine_title),
+            description = stringResource(engine.labelRes) +
+                if (engine == SpeechEngine.TINY) "\n" + stringResource(R.string.settings_engine_tiny_note) else "",
+        ) { dialog = "engine" }
+        SettingsItem(
             name = stringResource(R.string.settings_language_title),
-            description = NpuSettings.LANGUAGE_CHOICES.firstOrNull { it.first == language }?.second?.let { stringResource(it) } ?: language,
+            description = NpuSettings.languageName(uiContext, language),
         ) { dialog = "language" }
         SettingsItem(
             name = stringResource(R.string.settings_vocabulary_title),
@@ -96,31 +104,42 @@ fun NpuRecognitionSettings() {
     }
 
     when (dialog) {
-        "language" -> AlertDialog(
+        "engine" -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text(stringResource(R.string.settings_language_dialog_title)) },
+            title = { Text(stringResource(R.string.settings_engine_title)) },
             text = {
                 Column {
-                    NpuSettings.LANGUAGE_CHOICES.forEach { (value, label) ->
+                    SpeechEngine.entries.forEach { value ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .selectable(selected = value == language) {
-                                    language = value
-                                    NpuSettings.setLanguage(context, value)
+                                .selectable(selected = value == engine) {
+                                    engine = value
+                                    NpuSettings.setEngine(context, value)
                                     dialog = null
                                 }
                                 .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = value == language, onClick = null)
-                            Text(stringResource(label), Modifier.padding(start = 12.dp))
+                            RadioButton(selected = value == engine, onClick = null)
+                            Text(stringResource(value.labelRes), Modifier.padding(start = 12.dp))
                         }
                     }
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(R.string.settings_close)) } },
         )
+        "language" -> LanguageDialog(
+            title = stringResource(R.string.settings_language_dialog_title),
+            choices = NpuSettings.LANGUAGE_CHOICES,
+            selected = language,
+            onDismiss = { dialog = null },
+        ) {
+            language = it
+            NpuSettings.setLanguage(context, it)
+            onLanguage(it)
+            dialog = null
+        }
         "vocabulary" -> TextDialog(
             title = stringResource(R.string.settings_vocabulary_title),
             hint = stringResource(R.string.settings_vocabulary_dialog_hint),
